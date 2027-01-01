@@ -1,4 +1,12 @@
 {% extends "support/dashboard_base.html" %}
+{#
+  support/conversation_detail.html — Live conversation transcript & agent monitor.
+
+  Rendered by `support.views.conversation_detail` at `/support/dashboard/<id>/`.
+  Displays historical messages and persisted `AgentLog` entries side by side,
+  and subscribes to `/support/dashboard/stream/<id>/` via Server-Sent Events
+  (SSE) to stream real-time agent decisions and tool calls.
+#}
 
 {% block content %}
       <!-- Header -->
@@ -87,7 +95,14 @@
       </div>
 
   <script>
-
+    /**
+     * Append a chat message bubble to `#chat-transcript` and auto-scroll.
+     *
+     * @param {"user"|"assistant"} role - Sender role determining alignment and styling.
+     * @param {string} name - Display name shown above the message bubble.
+     * @param {string} message - Message body text to render.
+     * @returns {void}
+     */
     function appendMessage(role, name, message){
       const chatTranscript = document.getElementById("chat-transcript");
 
@@ -115,6 +130,11 @@
       chatTranscript.scrollTop = chatTranscript.scrollHeight;
     }
 
+    /**
+     * Show a loading spinner inside `#agent-activity` while an agent step runs.
+     *
+     * @returns {void}
+     */
     function showSpinner(){
       document.getElementById("agent-activity").insertAdjacentHTML("beforeend", 
         `<div class="spinner-border spinner-border-sm" id="agent-spinner" role="status"></div>`
@@ -122,10 +142,22 @@
       agentActivity.scrollTop = agentActivity.scrollHeight;
     }
 
+    /**
+     * Remove the active loading spinner from `#agent-activity`, if present.
+     *
+     * @returns {void}
+     */
     function hideSpinner(){
       document.getElementById("agent-spinner")?.remove();
     }
 
+    /**
+     * Append a timestamped agent log entry with a color-coded badge to `#agent-activity`.
+     *
+     * @param {"tool_call"|"tool_result"|"manager"|"risk"|"final"|string} type - Event type label.
+     * @param {string} message - Human-readable log message for the event.
+     * @returns {void}
+     */
     function appendLog(type, message){
       const agentActivity = document.getElementById("agent-activity");
       const time = new Date().toLocaleTimeString([],  {hour: '2-digit', minute: '2-digit', hour12: true});
@@ -153,9 +185,22 @@
       agentActivity.scrollTop = agentActivity.scrollHeight;
     }
 
+    /**
+     * Conversation ID injected by Django template and used to open the SSE stream.
+     * @type {number}
+     */
     const conversationId = {{ conversation.id }};
+    /**
+     * Server-Sent Events connection receiving real-time agent events for this conversation.
+     * @type {EventSource}
+     */
     const source = new EventSource(`/support/dashboard/stream/${conversationId}/`); // establishing SSE connection
 
+    /**
+     * Handle incoming SSE messages from the server and update transcript/activity panes.
+     *
+     * @param {MessageEvent<string>} e - SSE message event containing JSON-encoded event data.
+     */
     source.onmessage = (e) => {
       const event = JSON.parse(e.data);
 

@@ -1,3 +1,11 @@
+{#
+  order_detail.html — Order details, refund history, and AI support chat widget.
+
+  Rendered by `orders.views.order_detail` at `/orders/<order_id>/`. Displays
+  order metadata, associated refund requests, and a toggleable chat widget
+  that posts customer messages to `/support/chat/<order_id>/` and displays
+  previous messages from `Conversation`.
+#}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -362,7 +370,12 @@
 </div>
 
 <script>
-
+  /**
+   * Append a temporary "Typing..." indicator bubble to the chat message list
+   * and scroll to the bottom.
+   *
+   * @returns {void}
+   */
   function showTyping(){
     const messages = document.getElementById("chat-messages");
     messages.insertAdjacentHTML("beforeend", `
@@ -373,10 +386,20 @@
     messages.scrollTop = messages.scrollHeight;
   }
 
+  /**
+   * Remove the temporary typing indicator element from the chat message list.
+   *
+   * @returns {void}
+   */
   function hideTyping(){
     document.getElementById("typing-indicator").remove();
   }
 
+  /**
+   * Hide the default help card and reveal the interactive AI support chat box.
+   *
+   * @returns {void}
+   */
   function showChat(){
     document.getElementById("help-card").style.display = "none";
 
@@ -385,6 +408,13 @@
     chatBox.classList.add("visible")
   }
 
+  /**
+   * Append a plain-text chat bubble to `#chat-messages` and auto-scroll.
+   *
+   * @param {string} text - Message content to display (inserted via `innerText`).
+   * @param {"customer"|"agent"} type - Sender type determining bubble styling.
+   * @returns {void}
+   */
   function appendMessage(text, type){
     const messages = document.getElementById("chat-messages");
 
@@ -399,6 +429,15 @@
     messages.scrollTop = messages.scrollHeight;
   }
 
+  /**
+   * Send the customer's message to the Django chat endpoint and render the reply.
+   *
+   * Ignores empty input, disables the input while waiting, shows a typing
+   * indicator after a short delay, POSTs JSON with the CSRF token, and
+   * displays either the agent's reply or a fallback error message.
+   *
+   * @returns {Promise<void>} Resolves once the request cycle completes.
+   */
   async function sendMessage(){
     const input = document.getElementById("chat-input");
     const message = input.value.trim();
