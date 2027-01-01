@@ -1,3 +1,9 @@
+"""Tool functions invoked by CoolBraze-AI agents via Claude tool-use calls.
+
+Provides database lookups for orders, refund history, and fraud-risk metrics,
+mock carrier delivery tracking, and RAG knowledge-base search.
+"""
+
 from datetime import timedelta
 
 from orders.models import Order, RefundRequest
@@ -8,6 +14,14 @@ from .rag import search_knowledge_base as rag_search
 
 
 def get_order_details(order_id):
+    """Fetch order metadata and age for a given order ID.
+
+    Args:
+        order_id: Primary key of the ``Order`` record.
+
+    Returns:
+        dict: Serialized order details, or an ``{"error": ...}`` dict if not found.
+    """
     try:
         order = Order.objects.get(id=order_id)
         return {
@@ -26,6 +40,14 @@ def get_order_details(order_id):
     
 
 def get_refund_history(user_id):
+    """Retrieve all refund requests submitted by a user, newest first.
+
+    Args:
+        user_id: Primary key of the customer ``User``.
+
+    Returns:
+        dict: Total refund request count and list of serialized refund records.
+    """
     refunds = RefundRequest.objects.filter(user_id=user_id).order_by("-created_at")
 
     history = []
@@ -44,6 +66,15 @@ def get_refund_history(user_id):
 
 
 def check_delivery_status(tracking_number, carrier):
+    """Look up mock delivery tracking details for a shipment.
+
+    Args:
+        tracking_number: Carrier tracking identifier.
+        carrier: Carrier name (e.g., ``"BlueDart"`` or ``"Delhivery"``).
+
+    Returns:
+        dict: Transit status, location, ETA, delay reason, tracking number, and carrier.
+    """
     default_response = {
         "status": "Unknown",
         "last_location": "Tracking info unavailable",
@@ -58,11 +89,20 @@ def check_delivery_status(tracking_number, carrier):
 
 
 def get_customer_risk_profile(user_id):
+    """Compute order and refund statistics used by the Risk Agent to detect fraud.
+
+    Args:
+        user_id: Primary key of the customer ``User``.
+
+    Returns:
+        dict: Counts of orders, total/recent/status-grouped refunds, and
+        refund-to-order ratio.
+    """
     print('user_id==>', user_id)
     refunds = RefundRequest.objects.filter(user_id=user_id)
     orders = Order.objects.filter(user_id=user_id)
 
-    # recent 90 days refund requests
+    # Count refund requests created within the last 90 days.
     recent_refunds = refunds.filter(created_at__gte=timezone.now() - timedelta(days=90)).count()
 
     denied = refunds.filter(status="denied").count()
@@ -89,7 +129,14 @@ def get_customer_risk_profile(user_id):
     }
 
 
-# wrapper function
 def search_knowledge_base(query):
+    """Wrap ``rag.search_knowledge_base`` to return a JSON-friendly tool dict.
+
+    Args:
+        query: Search query string for company PDF documents.
+
+    Returns:
+        dict: ``{"result": <matched document text>}``.
+    """
     result = rag_search(query)
     return {"result": result}

@@ -1,3 +1,17 @@
+"""Multi-agent orchestration module powered by the Anthropic Claude API.
+
+Coordinates three collaborating AI agents using tool-use loops:
+- **Maya (Support Agent)**: Handles customer queries, checks orders/delivery,
+  searches RAG policy documents, and escalates refund decisions.
+- **Manager Agent**: Reviews escalated cases and decides whether to approve,
+  deny, or consult the Risk Agent for fraud checks.
+- **Risk Agent**: Analyzes customer order/refund patterns and returns a
+  LOW/MEDIUM/HIGH fraud risk verdict.
+
+Every agent step is persisted in ``AgentLog`` and broadcast via
+``event_queue.publish()`` for real-time streaming to the staff dashboard.
+"""
+
 from anthropic import Anthropic
 from django.conf import settings
 from .tools import get_order_details, get_refund_history, check_delivery_status, get_customer_risk_profile, search_knowledge_base
@@ -5,9 +19,10 @@ from .models import Conversation, Message, AgentLog
 from .event_queue import DONE, publish
 
 
-# Initialize Anthropic client
+# Initialize the Anthropic API client using project settings.
 client = Anthropic(api_key=settings.ANTHROPIC_API_KEY)
 
+# Default Claude model identifier configured in ``.env``.
 anthropic_model = settings.ANTHROPIC_MODEL
 
 
@@ -37,6 +52,7 @@ Important rules:
 """
 
 
+# System prompt defining the Manager Agent's refund-review responsibilities.
 MANAGER_SYSTEM_PROMPT = """
 You are a senior support manager at CoolBreeze AC.
 A support agent has escalated a customer case to you for a refund decision.
@@ -60,6 +76,7 @@ Important rules:
 """
 
 
+# System prompt defining the Risk Agent's fraud-assessment role and output format.
 RISK_SYSTEM_PROMPT = """
 You are a fraud risk analyst at CoolBreeze AC.
 A support manager has sent you a customer profile for risk assessment.
@@ -170,6 +187,7 @@ SUPPORT_TOOLS = [
 ]
 
 
+# Tool schema granting the Manager Agent access to the Risk Agent.
 MANAGER_TOOLS = [
     {
         "name": "assess_fraud_risk",
@@ -188,6 +206,7 @@ MANAGER_TOOLS = [
 ]
 
 
+# Tool schema granting the Risk Agent access to customer risk metrics.
 RISK_TOOLS = [
     {
         "name": "get_customer_risk_profile",
@@ -206,8 +225,19 @@ RISK_TOOLS = [
 ]
 
 
-# execute_tool() --> bridge between claude and python functions (tools)
 def execute_tool(tool_name, tool_input, conversation_id=None):
+    """Dispatch a Claude tool-use call to the matching Python tool or sub-agent.
+
+    Args:
+        tool_name: Name of the tool requested by the model.
+        tool_input: Dictionary of validated arguments parsed from the tool call.
+        conversation_id: Optional ``Conversation`` ID used for sub-agent logging
+            and SSE publishing when escalating to Manager or Risk agents.
+
+    Returns:
+        dict | str: Structured tool output, or the text decision/verdict from
+        a delegated agent.
+    """
     if tool_name == "get_order_details":
         return get_order_details(tool_input["order_id"])
     
@@ -238,8 +268,22 @@ def execute_tool(tool_name, tool_input, conversation_id=None):
         return search_knowledge_base(tool_input["query"])
 
 
-# Agent Loop --> while loop that loops until the task is done
 def run_support_agent(user_message, conversation_id, order_id, user_id):
+    """Run Maya's tool-use loop until she produces a final customer-facing reply.
+
+    Loads the full persisted conversation history, calls the Claude API in a
+    loop while ``stop_reason == 'tool_use'``, logs and broadcasts each step to
+    the SSE dashboard, and emits ``DONE`` once the final reply is ready.
+
+    Args:
+        user_message: Latest message text submitted by the customer.
+        conversation_id: Primary key of the active ``Conversation``.
+        order_id: Primary key of the ``Order`` under discussion.
+        user_id: Primary key of the customer ``User``.
+
+    Returns:
+        str: Final plain-text reply to send back to the customer.
+    """
     conv = Conversation.objects.get(id=conversation_id)
 
     conversation_messages = []
@@ -307,6 +351,19 @@ def run_support_agent(user_message, conversation_id, order_id, user_id):
         
 
 def run_manager_agent(case_summary, conversation_id):
+    """Run the Manager Agent to review an escalated refund case.
+
+    Optionally invokes the Risk Agent via ``assess_fraud_risk`` before
+    returning an approval or denial decision with a stated reason.
+
+    Args:
+        case_summary: Escalation summary prepared by Maya (includes user ID,
+            order details, refund history, and complaint).
+        conversation_id: Primary key of the active ``Conversation``.
+
+    Returns:
+        str: The manager's refund decision text.
+    """
     conv = Conversation.objects.get(id=conversation_id)
 
     event = {"type": "manager", "message": f"Case received for review: {case_summary[:200]}"}
@@ -365,6 +422,18 @@ def run_manager_agent(case_summary, conversation_id):
 
 
 def run_risk_agent(user_id, conversation_id):
+    """Run the Risk Agent to evaluate a customer's fraud risk profile.
+
+    Calls ``get_customer_risk_profile`` via Claude tool use and returns a
+    structured LOW/MEDIUM/HIGH risk verdict and recommendation.
+
+    Args:
+        user_id: Primary key of the customer ``User`` to assess.
+        conversation_id: Primary key of the active ``Conversation``.
+
+    Returns:
+        str: Fraud risk verdict text returned by the model.
+    """
     conv = Conversation.objects.get(id=conversation_id)
 
     event = {"type": "risk", "message": f"Starting fraud assessment for user {user_id}"}

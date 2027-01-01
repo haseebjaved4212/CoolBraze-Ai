@@ -1,3 +1,10 @@
+"""Retrieval-Augmented Generation (RAG) document indexing and search module.
+
+Extracts text from company PDFs in ``support/documents/``, splits it into
+character-bounded chunks, stores embeddings in a persistent ChromaDB collection
+(``coolbreeze_docs``), and retrieves the top matching chunks for agent queries.
+"""
+
 import chromadb
 from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 import os
@@ -5,19 +12,29 @@ from pypdf import PdfReader
 
 
 
-# initialize chromadb client
+# Initialize persistent ChromaDB client stored locally under ./chroma_db.
 client = chromadb.PersistentClient(path="./chroma_db")
 
+# Default sentence-transformer embedding function downloaded on first use.
 embedding_fn = DefaultEmbeddingFunction()
 
-# get or create collection - just like table in regular db
+# Get or create the vector collection (analogous to a database table).
 collection = client.get_or_create_collection(
     name="coolbreeze_docs",
     embedding_function=embedding_fn
 )
 
 
-def chunk_text(text, chunk_size=500): 
+def chunk_text(text, chunk_size=500):
+    """Split text into word-aligned chunks up to roughly ``chunk_size`` characters.
+
+    Args:
+        text: Raw document text to split.
+        chunk_size: Approximate maximum character length per chunk.
+
+    Returns:
+        list[str]: Sequence of whitespace-joined text chunks.
+    """
     # current_chunk = [I willl earn python] --> I will learn python
     words = text.split()
     chunks = []
@@ -33,6 +50,7 @@ def chunk_text(text, chunk_size=500):
             current_chunk = []
             current_size = 0
 
+    # Flush any remaining trailing words into the final chunk.
     if current_chunk:
         chunks.append(" ".join(current_chunk))
 
@@ -40,6 +58,12 @@ def chunk_text(text, chunk_size=500):
         
 
 def load_documents():
+    """Index all PDF files in ``support/documents/`` into the ChromaDB collection.
+
+    Extracts text page by page with ``pypdf``, chunks each document, and adds
+    chunks using ``"<filename>_<index>"`` IDs. Intended to be run once from
+    ``python manage.py shell`` after setup or when policy PDFs change.
+    """
     docs_path = "support/documents/"
 
     documents = []
@@ -69,6 +93,15 @@ def load_documents():
         
 
 def search_knowledge_base(query):
+    """Query ChromaDB for the top 3 policy/FAQ chunks matching ``query``.
+
+    Args:
+        query: Natural-language search query from the AI support agent.
+
+    Returns:
+        str: Matching chunks separated by blank lines, or a fallback message
+        if no relevant documents were found.
+    """
     results = collection.query(query_texts=[query], n_results=3)
     print("DEBUG RESULTS:", results["documents"])
     if not results["documents"][0]:
