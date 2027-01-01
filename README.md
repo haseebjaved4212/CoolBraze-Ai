@@ -1,8 +1,12 @@
-# Build AI Employees with Django — Agentic AI for Developers
 
+<div align="center">
+
+# CoolBraze-AI
+</div>
 A complete AI-powered customer support system built with Django, Claude API & RAG (Retrieval-Augmented Generation).
+
 Three AI agents collaborate autonomously to handle customer queries, make refund 
-decisions, detect fraud, and search real company documents & policies — all streaming live 
+decisions, detect fraud, and search real company documents & policies - all streaming live 
 to a monitoring dashboard.
 
 ---
