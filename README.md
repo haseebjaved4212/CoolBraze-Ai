@@ -1,5 +1,6 @@
 
 <div align="center">
+  <img src="./assets/banner.jpg" alt="CoolBraze-AI — Autonomous Multi-Agent AI Customer Support" width="100%" />
 
 # CoolBraze-AI
 </div>
@@ -40,6 +41,19 @@ and escalation stream in real time.
 - Server Sent Events (SSE)
 - Bootstrap 5
 - Railway (Deployment)
+
+---
+
+## Documentation
+
+Explore detailed docs for each part of the codebase:
+
+| Module | Description |
+|--------|-------------|
+| [`dj_ai_employee_main/`](./dj_ai_employee_main/README.md) | Root Django configuration, settings, URL routing, and WSGI/ASGI entrypoints. |
+| [`orders/`](./orders/README.md) | Product catalog, customer orders, refund requests, and order views. |
+| [`support/`](./support/README.md) | Three-agent Claude orchestration loop, tools, ChromaDB RAG pipeline, audit logs, and SSE streaming. |
+| [`templates/`](./templates/README.md) | Server-rendered Bootstrap 5 templates, AI chat widget, and live monitoring UI. |
 
 ---
 
