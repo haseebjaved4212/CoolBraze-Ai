@@ -1,6 +1,7 @@
 # Support App (`support/`)
 
-The `support` app is the core engine of CoolBraze-AI. It implements the three-agent Claude orchestration loop, tool execution layer, ChromaDB RAG pipeline, mock shipment tracking, persisted audit logs, and real-time SSE streaming for the staff dashboard.
+The `support` app is the core engine of CoolBraze-AI. 
+It implements the three-agent Claude orchestration loop, tool execution layer, ChromaDB RAG pipeline, mock shipment tracking, persisted audit logs, and real-time SSE streaming for the staff dashboard.
 
 ## Directory Structure
 
