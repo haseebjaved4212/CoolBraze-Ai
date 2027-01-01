@@ -1,12 +1,12 @@
 {% extends "support/dashboard_base.html" %}
-{#
+{% comment %}
   support/conversation_detail.html — Live conversation transcript & agent monitor.
 
   Rendered by `support.views.conversation_detail` at `/support/dashboard/<id>/`.
   Displays historical messages and persisted `AgentLog` entries side by side,
   and subscribes to `/support/dashboard/stream/<id>/` via Server-Sent Events
   (SSE) to stream real-time agent decisions and tool calls.
-#}
+{% endcomment %}
 
 {% block content %}
       <!-- Header -->
