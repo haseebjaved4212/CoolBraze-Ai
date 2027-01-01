@@ -1,18 +1,10 @@
-"""
-URL configuration for dj_ai_employee_main project.
+"""Root URL configuration for the dj_ai_employee_main project.
 
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+Maps top-level routes for the Django admin site, root redirect, user
+authentication, customer orders, and AI customer support features.
+
+For more information on URL routing in Django, see:
+https://docs.djangoproject.com/en/5.2/topics/http/urls/
 """
 from django.contrib import admin
 from django.urls import include, path
@@ -21,15 +13,20 @@ from django.views.generic import RedirectView
 
 
 urlpatterns = [
+    # Django admin interface
     path('admin/', admin.site.urls),
 
+    # Root path redirects visitors to the orders list page
     path('', RedirectView.as_view(url='/orders/'), name='home'),
 
-    # Login Endpoint
+    # Authentication endpoints using Django's built-in auth views
     path('login/', auth_views.LoginView.as_view(template_name="login.html"), name="login"),
     path('logout/', auth_views.LogoutView.as_view(), name="logout"),
 
+    # Customer orders app routes (list and detail views)
     path('orders/', include('orders.urls')),
 
+    # AI support app routes (chat, staff dashboard, and SSE streaming)
     path('support/', include('support.urls')),
 ]
+
