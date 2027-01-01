@@ -1,3 +1,9 @@
+"""Mock carrier tracking dataset used by ``tools.check_delivery_status``.
+
+Maps shipment tracking numbers to sample transit status, location, ETA, and
+delay details for demo and testing purposes (not connected to live carrier APIs).
+"""
+
 DELIVERY_DATA = {
     "BD99281733": {
         "status": "In Transit",
